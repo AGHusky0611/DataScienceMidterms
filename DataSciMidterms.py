@@ -35,7 +35,7 @@ for gender, count in gender_counts.items():
     print(f"{gender}: {count} respondents")
 print("==========================================\n")
 
-fig, axes = plt.subplots(3, 2, figsize=(24, 18))
+fig, axes = plt.subplots(3, 2, figsize=(26, 20))
 fig.suptitle('Descriptive Analytics Overview', fontsize=22, weight='bold', y=0.98)
 
 age_counts = df['Age'].value_counts()
@@ -68,7 +68,7 @@ activities = df['Clean_Activities'].dropna().str.split(', ').explode().reset_ind
 sns.countplot(y=activities, order=activities.value_counts().head(10).index, hue=activities, palette='crest', legend=False, ax=axes[2, 1])
 axes[2, 1].set_title('6. Top 10 Most Desired Recreational Activities', fontsize=16, weight='bold')
 
-plt.subplots_adjust(wspace=0.6, hspace=0.4)
+plt.subplots_adjust(left=0.05, right=0.85, top=0.93, bottom=0.05, wspace=0.8, hspace=0.6)
 plt.show()
 
 print("Running Association Rule Mining...")
@@ -82,16 +82,21 @@ df_arm = pd.DataFrame(te_ary, columns=te.columns_)
 frequent_itemsets = apriori(df_arm, min_support=0.2, use_colnames=True)
 rules = association_rules(frequent_itemsets, metric="confidence", min_threshold=0.5)
 
-print("\n--- TOP ASSOCIATION RULES ---")
-print(rules.sort_values(by=['lift'], ascending=False)[['antecedents', 'consequents', 'support', 'confidence', 'lift']].head(10))
-
 rules['Antecedents_str'] = rules['antecedents'].apply(lambda x: ', '.join(list(x)))
 rules['Consequents_str'] = rules['consequents'].apply(lambda x: ', '.join(list(x)))
+
+mask = ~((rules['Antecedents_str'].str.contains('Partying') & rules['Consequents_str'].str.contains('Socialization')) | 
+         (rules['Antecedents_str'].str.contains('Socialization') & rules['Consequents_str'].str.contains('Partying')))
+rules = rules[mask].copy()
+
 rules['Rule_Name'] = rules['Antecedents_str'] + '  ->  ' + rules['Consequents_str']
 rules['Confidence_Pct'] = rules['confidence'] * 100
 
+print("\n--- TOP ASSOCIATION RULES (FILTERED) ---")
+print(rules.sort_values(by=['lift'], ascending=False)[['Antecedents_str', 'Consequents_str', 'support', 'confidence', 'lift']].head(10))
+
 columns_to_export = ['Antecedents_str', 'Consequents_str', 'support', 'confidence', 'Confidence_Pct', 'lift']
-export_df = rules.sort_values(by=['lift'], ascending=False)[columns_to_export]
+export_df = rules.sort_values(by=['lift'], ascending=False)[columns_to_export].copy()
 
 export_df.rename(columns={
     'Antecedents_str': 'If (Antecedent)',
@@ -103,24 +108,29 @@ export_df.rename(columns={
 }, inplace=True)
 
 export_df.to_excel('ARM_Results.xlsx', index=False)
-print("\n✅ SUCCESS: ARM Results have been exported to 'ARM_Results.xlsx' in your folder!")
+print("\nSUCCESS: ARM Results have been exported to 'ARM_Results.xlsx' in your folder!")
 
-top_10_confidence = rules.sort_values(by=['confidence'], ascending=False).head(10)
-top_10_lift = rules.sort_values(by=['lift'], ascending=False).head(10)
+top_10_confidence = rules.sort_values(by=['confidence'], ascending=False).head(10).copy()
+top_10_lift = rules.sort_values(by=['lift'], ascending=False).head(10).copy()
 
-fig2, axes2 = plt.subplots(1, 2, figsize=(24, 8))
-fig2.suptitle('Predictive Analytics: Association Rules', fontsize=22, weight='bold', y=1.05)
+top_10_confidence['Wrapped_Rule_Name'] = top_10_confidence['Rule_Name'].apply(lambda x: textwrap.fill(x, width=30))
+top_10_lift['Wrapped_Rule_Name'] = top_10_lift['Rule_Name'].apply(lambda x: textwrap.fill(x, width=30))
 
-sns.barplot(data=top_10_confidence, y='Rule_Name', x='Confidence_Pct', hue='Rule_Name', palette='mako', legend=False, ax=axes2[0])
-axes2[0].set_title('Top 10 Rules by Confidence (Probability)', fontsize=16)
-axes2[0].set_xlabel('Confidence (%) - "If they chose X, there is a Y% chance they chose Z"', fontsize=13)
-axes2[0].set_ylabel('Association Rule (If X -> Then Y)', fontsize=14)
+fig2, axes2 = plt.subplots(1, 2, figsize=(30, 12)) 
+fig2.suptitle('Predictive Analytics: Association Rules', fontsize=24, weight='bold', y=1.02)
+
+sns.barplot(data=top_10_confidence, y='Wrapped_Rule_Name', x='Confidence_Pct', hue='Wrapped_Rule_Name', palette='mako', legend=False, ax=axes2[0])
+axes2[0].set_title('Top 10 Rules by Confidence (Probability)', fontsize=18, pad=15)
+axes2[0].set_xlabel('Confidence (%) - "If they chose X, there is a Y% chance they chose Z"', fontsize=14)
+axes2[0].set_ylabel('Association Rule (If X -> Then Y)', fontsize=16)
 axes2[0].set_xlim(0, 100)
+axes2[0].tick_params(axis='y', labelsize=11, pad=15) 
 
-sns.barplot(data=top_10_lift, y='Rule_Name', x='lift', hue='Rule_Name', palette='coolwarm', legend=False, ax=axes2[1])
-axes2[1].set_title('Top 10 Strongest Associations (By Lift)', fontsize=16)
-axes2[1].set_xlabel('Lift (Overall Strength of the Connection)', fontsize=13)
+sns.barplot(data=top_10_lift, y='Wrapped_Rule_Name', x='lift', hue='Wrapped_Rule_Name', palette='coolwarm', legend=False, ax=axes2[1])
+axes2[1].set_title('Top 10 Strongest Associations (By Lift)', fontsize=18, pad=15)
+axes2[1].set_xlabel('Lift (Overall Strength of the Connection)', fontsize=14)
 axes2[1].set_ylabel('')
+axes2[1].tick_params(axis='y', labelsize=11, pad=15)
 
-plt.tight_layout(pad=3.0, w_pad=6.0)
+plt.tight_layout(pad=6.0, w_pad=12.0) 
 plt.show()
